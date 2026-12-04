@@ -31,7 +31,7 @@ The MVP focuses on the essential marketplace workflow:
 - Administrators review and remove inappropriate listings.
 - The backend enforces authentication, authorisation and listing ownership.
 
-Messaging between buyers and sellers and image uploads are excluded from the first release. The first version will use a simple text-based listing presentation so the main marketplace workflow can be completed and tested within the available time.
+Messaging between buyers and sellers is excluded from the first release. Each listing can have one optional photo, uploaded by its owner and displayed on listing cards and the detail page; all other listing information remains text-based so the main marketplace workflow can be completed and tested within the available time.
 
 Online payments, delivery management, ratings and reviews, real-time notifications, and mobile applications are also out of scope.
 
@@ -113,7 +113,7 @@ Development and testing use Node.js, npm, PostgreSQL and the selected TypeScript
 - Users arrange payment and item handover independently; UniSwap does not process transactions.
 - Each listing belongs to one user and one category.
 - The application uses a predefined set of categories that can be maintained by an administrator or seeded during setup.
-- The first release uses text-based listings without user-uploaded images.
+- The first release supports one optional user-uploaded image per listing; a listing without an image displays a placeholder.
 - Listing removal by an administrator is restricted to moderation purposes.
 - The project uses the specified JavaScript and TypeScript frameworks and a PostgreSQL database.
 - A working development environment and database are available before integration testing begins.
@@ -219,7 +219,7 @@ Development and testing use Node.js, npm, PostgreSQL and the selected TypeScript
 | FR-18 | The system shall validate incoming data on the server and return consistent error responses for invalid requests. | All | Must |
 | FR-19 | The system shall display loading, empty and error states on data-driven pages. | All | Must |
 | FR-20 | The system shall prevent public registration from assigning ADMIN privileges. | 1, 7 | Must |
-| FR-21 | The system shall support user-uploaded listing images. | — | Could; excluded from MVP |
+| FR-21 | The system shall allow a listing owner to attach one optional image to a listing, and shall display it on the listing card and the detail page. | 2, 3, 4 | Should |
 | FR-22 | The system shall provide buyer-seller messaging. | — | Could; excluded from MVP |
 
 ### 3.3 Business rules
@@ -235,13 +235,13 @@ Development and testing use Node.js, npm, PostgreSQL and the selected TypeScript
 | BR-7 | The same user cannot favourite the same listing more than once. |
 | BR-8 | Public registration always creates a USER account; administrator privileges cannot be assigned through public registration. |
 | BR-9 | Authentication and ownership checks must be enforced by the backend, not only by the frontend. |
-| BR-10 | Messaging, online payments and image uploads are not required for the MVP. |
+| BR-10 | Messaging and online payments are not required for the MVP. A listing may have at most one image, and the image is optional. |
 
 ### 3.4 External interface requirements
 
 **User interface.** The frontend is a responsive Vue application with a simple layout. The MVP includes a home/listing page, registration and login pages, a listing detail page, a form for creating and editing listings, a user's listings page and a favourites page. Administrator users have access to a basic moderation view.
 
-The interface should provide clear form validation, loading indicators, empty states and error messages. The first release does not require real-time messaging, advanced animations or image-upload controls.
+The interface should provide clear form validation, loading indicators, empty states and error messages. The first release does not require real-time messaging or advanced animations. The create and edit listing forms include one optional photo-upload field.
 
 **Software interfaces.** The frontend communicates with the NestJS REST API using JSON over HTTP during local development and HTTPS in a production deployment. The backend accesses PostgreSQL through Prisma. API routes should follow a consistent naming convention, and request data must be validated before database operations.
 
@@ -281,12 +281,12 @@ Expected status codes include 200 for successful retrieval or updates, 201 for s
 |---|---|---|
 | User | id, name, email, passwordHash, role, createdAt | Has many Listings and Favorites |
 | Category | id, name, description | Has many Listings |
-| Listing | id, userId, categoryId, title, description, price, status, createdAt, updatedAt | Belongs to one User and one Category; has many Favorites |
+| Listing | id, userId, categoryId, title, description, price, status, imageUrl (optional), createdAt, updatedAt | Belongs to one User and one Category; has many Favorites |
 | Favorite | id, userId, listingId, createdAt | Belongs to one User and one Listing |
 
 Relations in summary: User 1-N Listing, Category 1-N Listing, User 1-N Favorite and Listing 1-N Favorite.
 
-The MVP does not require a separate ListingImage entity because image uploads are excluded from the first release. If image uploads are approved as the stretch feature, the data model can be extended to represent image metadata and its relationship to a listing.
+Because each listing has at most one optional image, the MVP stores the image location as an optional imageUrl attribute on Listing rather than in a separate ListingImage entity. If multiple images per listing are needed later, the data model can be extended with a ListingImage entity.
 
 ### 4.2 Data rules
 
@@ -333,7 +333,7 @@ The MVP includes user registration and login, listing creation and management, l
 
 The eight user stories in Section 3.1 define the MVP workflow. Features not required to complete that workflow will not be implemented until the core functionality is working and tested.
 
-Messaging, image uploads, online payments, delivery management, ratings and reviews, and real-time notifications are excluded from the first release.
+Messaging, multiple images per listing, online payments, delivery management, ratings and reviews, and real-time notifications are excluded from the first release.
 
 ### 5.2 Build order
 
@@ -400,7 +400,7 @@ The schedule is a planning baseline. The MVP takes priority over optional enhanc
 
 | Risk | Mitigation |
 |---|---|
-| The project becomes too large for one developer | Keep the MVP focused on the eight core user stories and defer messaging and image uploads |
+| The project becomes too large for one developer | Keep the MVP focused on the eight core user stories, defer messaging, and limit images to one optional photo per listing |
 | Authentication or role checks are implemented only in the frontend | Enforce authentication, role permissions and ownership checks in the backend |
 | Users can modify other users' listings | Derive identity from the authenticated token and verify ownership for every protected operation |
 | Duplicate favourites are created | Enforce uniqueness on the user-listing pair in the database |
