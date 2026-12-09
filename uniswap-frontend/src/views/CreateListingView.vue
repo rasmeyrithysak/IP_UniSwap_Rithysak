@@ -4,6 +4,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useCategoriesStore } from '@/stores/categories'
 import { useListingsStore } from '@/stores/listings'
+import { readAsDataUrl, validateImage } from '@/utils/image'
 
 type Field = 'title' | 'description' | 'price' | 'categoryId'
 
@@ -19,10 +20,42 @@ const errors = reactive<Record<Field, string>>({
   price: '',
   categoryId: '',
 })
+
+// Photo is optional. Preview and file name are UI-only state.
+const fileInput = ref<HTMLInputElement | null>(null)
+const photoName = ref('')
+const photoPreview = ref('')
+const photoError = ref('')
+
 const submitting = ref(false)
 const submitError = ref<string | null>(null)
 
 onMounted(() => categories.fetchAll())
+
+async function onPhotoChange(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+
+  const message = validateImage(file)
+  if (message) {
+    photoError.value = message
+    photoName.value = ''
+    photoPreview.value = ''
+    input.value = ''
+    return
+  }
+
+  photoError.value = ''
+  photoName.value = file.name
+  try {
+    photoPreview.value = await readAsDataUrl(file)
+  } catch (e) {
+    photoError.value = e instanceof Error ? e.message : 'Could not read the photo'
+    photoName.value = ''
+    photoPreview.value = ''
+  }
+}
 
 function validate(): boolean {
   const price = Number(form.price)
@@ -31,7 +64,7 @@ function validate(): boolean {
     form.description.trim().length >= 10 ? '' : 'Description must be at least 10 characters'
   errors.price = form.price !== '' && price > 0 ? '' : 'Price must be greater than 0'
   errors.categoryId = form.categoryId ? '' : 'Choose a category'
-  return Object.values(errors).every((m) => m === '')
+  return Object.values(errors).every((m) => m === '') && !photoError.value
 }
 
 async function onSubmit() {
@@ -45,6 +78,7 @@ async function onSubmit() {
       price: Number(form.price),
       categoryId: Number(form.categoryId),
       userId: auth.user.id,
+      ...(photoPreview.value ? { imageUrl: photoPreview.value } : {}),
     })
     await router.push({ name: 'listing-detail', params: { id: created.id } })
   } catch (e) {
@@ -103,6 +137,27 @@ async function onSubmit() {
         <p v-if="errors.categoryId" role="alert">{{ errors.categoryId }}</p>
       </div>
 
+      <div>
+        <label for="photo-button">Photo</label>
+        <div class="photo-box" :class="{ invalid: !!photoError }">
+          <img v-if="photoPreview" :src="photoPreview" alt="Selected photo preview" />
+          <span v-else>Choose a photo</span>
+          <span v-if="photoName" class="file-name">{{ photoName }}</span>
+          <button id="photo-button" type="button" @click="fileInput?.click()">
+            {{ photoPreview ? 'Change photo' : 'Select file' }}
+          </button>
+          <input
+            ref="fileInput"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            hidden
+            @change="onPhotoChange"
+          />
+        </div>
+        <small>Optional. JPG, PNG or WebP, up to 1 MB.</small>
+        <p v-if="photoError" role="alert">{{ photoError }}</p>
+      </div>
+
       <p v-if="submitError" role="alert">{{ submitError }}</p>
 
       <button type="submit" :disabled="submitting">
@@ -111,3 +166,33 @@ async function onSubmit() {
     </form>
   </main>
 </template>
+
+<style scoped>
+.photo-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 160px;
+  padding: 1rem;
+  border: 1px dashed var(--color-border);
+  border-radius: 8px;
+}
+
+.photo-box.invalid {
+  border-color: #dc2626;
+}
+
+.photo-box img {
+  width: 160px;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.file-name {
+  opacity: 0.7;
+  font-size: 0.85rem;
+}
+</style>
